@@ -1,0 +1,38 @@
+import { createInsertSchema } from "drizzle-zod";
+import * as p from "./phase8";
+
+/** Shared database-shape validation; routes additionally enforce workflow transitions. */
+export const phase8InsertSchemas = {
+  categories: createInsertSchema(p.npdCategories),
+  channels: createInsertSchema(p.npdSalesChannels),
+  stageMasters: createInsertSchema(p.npdStageMasters),
+  npdProjects: createInsertSchema(p.npdProjects),
+  npdStages: createInsertSchema(p.npdProjectStages),
+  materials: createInsertSchema(p.npdMaterialLines),
+  cftProjects: createInsertSchema(p.cftProjects),
+  cftMembers: createInsertSchema(p.cftMembers),
+  cftActivities: createInsertSchema(p.cftActivities),
+  cftLogs: createInsertSchema(p.cftChangeLogs),
+  spaces: createInsertSchema(p.collabSpaces),
+  members: createInsertSchema(p.collabSpaceMembers),
+  messages: createInsertSchema(p.collabMessages),
+  comments: createInsertSchema(p.recordComments),
+  plans: createInsertSchema(p.marketingPlans),
+  campaigns: createInsertSchema(p.marketingCampaigns),
+  creatives: createInsertSchema(p.marketingCreatives),
+  popRequests: createInsertSchema(p.marketingPopRequests),
+  plants: createInsertSchema(p.plants),
+  productionOrders: createInsertSchema(p.plantProductionOrders),
+  serials: createInsertSchema(p.plantSerialNumbers),
+  quality: createInsertSchema(p.plantQualityRecords),
+  stores: createInsertSchema(p.plantStoresInventory),
+  maintenance: createInsertSchema(p.plantMaintenanceLogs),
+  gateEntries: createInsertSchema(p.plantGateEntries),
+  dispatches: createInsertSchema(p.plantDispatches),
+  manpower: createInsertSchema(p.plantManpowerSafety),
+  oee: createInsertSchema(p.plantOeeLogs),
+  units: createInsertSchema(p.trcUnits),
+  workOrders: createInsertSchema(p.trcWorkOrders),
+  spares: createInsertSchema(p.trcSparesInventory),
+  eprShipments: createInsertSchema(p.trcEprShipments),
+};

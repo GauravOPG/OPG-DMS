@@ -1,0 +1,1463 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.2.0
+  description: OPG Mobility & Power — Digital Management System (DMS) REST API (/api/v1)
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health & system status
+  - name: auth
+    description: Authenticated user session & post context
+  - name: modules
+    description: DMS module registry and navigation catalog
+  - name: m1-masters
+    description: M1 Organisation & Post Master CRUD, export, and bulk upload
+  - name: m1-org
+    description: M1 Org Chart, occupancy transfer, handover snapshots, and reports
+  - name: m8-admin
+    description: M8 Administration, RBAC permissions, audit trail, holidays, escalations, notifications, search
+  - name: work-items
+    description: Universal My Work inbox, verification queue, approvals, and cockpits
+  - name: storage
+    description: Attachment upload & retrieval
+paths:
+  /v1/phase8/{moduleCode}/workspace:
+    get:
+      operationId: getPhase8Workspace
+      summary: Post-authorized Phase 8 workspace
+      parameters:
+        - {in: path, name: moduleCode, required: true, schema: {type: string, enum: [M5, M23, M31, M32, M45]}}
+      responses:
+        "200":
+          description: Workspace records and masters
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Phase8Workspace"}
+        "403": {description: Access denied}
+  /v1/phase8/{moduleCode}/entities/{entity}:
+    post:
+      operationId: createPhase8Record
+      summary: Create a validated Phase 8 record
+      parameters:
+        - {in: path, name: moduleCode, required: true, schema: {type: string}}
+        - {in: path, name: entity, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/Phase8RecordInput"}
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/GenericJson"}
+        "400": {description: Invalid record}
+        "403": {description: Access denied}
+  /v1/phase8/{moduleCode}/entities/{entity}/{id}:
+    patch:
+      operationId: updatePhase8Record
+      summary: Update a validated record without bypassing workflow gates
+      parameters:
+        - {in: path, name: moduleCode, required: true, schema: {type: string}}
+        - {in: path, name: entity, required: true, schema: {type: string}}
+        - {in: path, name: id, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/Phase8RecordInput"}
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/GenericJson"}
+        "400": {description: Invalid record}
+        "403": {description: Access denied}
+        "404": {description: Record not found}
+  /v1/phase8/{moduleCode}/actions/{action}:
+    post:
+      operationId: runPhase8Action
+      summary: Execute an authorized Phase 8 workflow transition
+      parameters:
+        - {in: path, name: moduleCode, required: true, schema: {type: string}}
+        - {in: path, name: action, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/Phase8ActionInput"}
+      responses:
+        "200":
+          description: Action result
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/GenericJson"}
+        "400": {description: Business rule blocked the action}
+        "403": {description: Access denied}
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+  /v1/system/status:
+    get:
+      operationId: getSystemStatus
+      tags: [health]
+      summary: DMS platform status
+      responses:
+        "200":
+          description: Platform status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SystemStatus"
+  /v1/auth/me:
+    get:
+      operationId: getCurrentUser
+      tags: [auth]
+      summary: Get current authenticated user profile
+      responses:
+        "200":
+          description: Authenticated user profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CurrentUserProfile"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /v1/modules:
+    get:
+      operationId: listModules
+      tags: [modules]
+      summary: List all DMS modules
+      responses:
+        "200":
+          description: Module list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DmsModule"
+  /v1/masters/{entity}:
+    get:
+      operationId: listMasterRecords
+      tags: [m1-masters]
+      summary: List master records with search, filter, and pagination
+      parameters:
+        - name: entity
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Paginated master records
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MasterListResponse"
+  /v1/org/tree:
+    get:
+      operationId: getOrgTree
+      tags: [m1-org]
+      summary: Get interactive org chart tree as-on an effective date
+      parameters:
+        - name: asOnDate
+          in: query
+          schema:
+            type: string
+        - name: divisionId
+          in: query
+          schema:
+            type: string
+        - name: search
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Org chart tree
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/org/handovers:
+    get:
+      operationId: listHandoverSnapshots
+      tags: [m1-org]
+      summary: List handover snapshot archive
+      responses:
+        "200":
+          description: Handover snapshots
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GenericJson"
+  /v1/work-items/my-work:
+    get:
+      operationId: getMyWorkInbox
+      tags: [work-items]
+      summary: Get universal My Work inbox grouped by post
+      parameters:
+        - name: module
+          in: query
+          schema:
+            type: string
+        - name: status
+          in: query
+          schema:
+            type: string
+        - name: postId
+          in: query
+          schema:
+            type: string
+        - name: overdue
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: My Work inbox payload
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/cockpits/hod:
+    get:
+      operationId: getHodCockpit
+      tags: [work-items]
+      summary: Get HOD Cockpit summary and team pendency
+      responses:
+        "200":
+          description: HOD Cockpit data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/cockpits/management:
+    get:
+      operationId: getManagementCockpit
+      tags: [work-items]
+      summary: Get Management Cockpit company-wide pendency roll-up
+      responses:
+        "200":
+          description: Management Cockpit data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/notifications:
+    get:
+      operationId: listNotifications
+      tags: [m8-admin]
+      summary: List notifications for current user
+      responses:
+        "200":
+          description: Notifications payload
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/search:
+    get:
+      operationId: globalSearch
+      tags: [m8-admin]
+      summary: Global search across posts, employees, and work items
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Global search results
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/admin/users:
+    get:
+      operationId: listAdminUsers
+      tags: [m8-admin]
+      summary: List all DMS users with linked employees
+      responses:
+        "200":
+          description: User list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GenericJson"
+  /v1/admin/permissions:
+    get:
+      operationId: getPermissionMatrix
+      tags: [m8-admin]
+      summary: Get role x module x action permission matrix
+      responses:
+        "200":
+          description: Permission matrix
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/admin/audit-logs:
+    get:
+      operationId: listAuditLogs
+      tags: [m8-admin]
+      summary: List tamper-evident audit logs
+      parameters:
+        - name: entityType
+          in: query
+          schema:
+            type: string
+        - name: action
+          in: query
+          schema:
+            type: string
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Paginated audit logs
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/admin/escalation-matrices:
+    get:
+      operationId: listEscalationMatrices
+      tags: [m8-admin]
+      summary: List escalation matrix rules
+      responses:
+        "200":
+          description: Escalation rules
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GenericJson"
+  /v1/admin/holidays:
+    get:
+      operationId: listHolidayCalendars
+      tags: [m8-admin]
+      summary: List holiday calendars, holidays, and weekly-off policy
+      responses:
+        "200":
+          description: Holiday calendars and settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/fms/processes:
+    get:
+      operationId: listFmsProcesses
+      tags: [m2-fms]
+      summary: List FMS processes and versions
+      responses:
+        "200":
+          description: FMS processes
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GenericJson"
+  /v1/fms/cases:
+    get:
+      operationId: listFmsCases
+      tags: [m2-fms]
+      summary: List FMS cases with filters
+      responses:
+        "200":
+          description: FMS cases
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/fms/reports/pendency:
+    get:
+      operationId: getFmsPendencyReport
+      tags: [m2-fms]
+      summary: Get FMS stage ageing, RC/post, person, PFC, PC pendency and process health
+      responses:
+        "200":
+          description: FMS pendency report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/leads:
+    get:
+      operationId: listLeads
+      tags: [m2-fms]
+      summary: List Lead to Cash leads
+      responses:
+        "200":
+          description: Leads list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/tenders:
+    get:
+      operationId: listTenders
+      tags: [m2-fms]
+      summary: List Tender Bid Management records
+      responses:
+        "200":
+          description: Tenders list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/formats:
+    get:
+      operationId: listFormatsLibrary
+      tags: [m6-formats]
+      summary: List controlled formats, SOPs, and policies
+      responses:
+        "200":
+          description: Formats list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GenericJson"
+  /v1/mdm/records:
+    get:
+      operationId: listMdmRecords
+      tags: [m26-mdm]
+      summary: List M26 Master Data records
+      responses:
+        "200":
+          description: MDM records
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/repo/documents:
+    get:
+      operationId: listRepoDocuments
+      tags: [m26-mdm]
+      summary: List Digital Repository documents
+      responses:
+        "200":
+          description: Repository documents
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GenericJson"
+  /v1/delegations:
+    get:
+      operationId: listDelegations
+      tags: [m3-delegation]
+      summary: List M3 multi-tier delegations (paginated)
+      responses:
+        "200":
+          description: Paginated delegations
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/delegations/reports/summary:
+    get:
+      operationId: getDelegationSummary
+      tags: [m3-delegation]
+      summary: Delegation pendency, promise-keeping % and Management tile
+      responses:
+        "200":
+          description: Summary metrics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/cl/masters:
+    get:
+      operationId: listClMasters
+      tags: [m4-cyclic-list]
+      summary: List M4 Cyclic List masters
+      responses:
+        "200":
+          description: Paginated CL masters
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/cl/reports/compliance:
+    get:
+      operationId: getClComplianceReport
+      tags: [m4-cyclic-list]
+      summary: M4 Cyclic List compliance dashboard
+      responses:
+        "200":
+          description: Compliance metrics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/helpslips:
+    get:
+      operationId: listHelpslips
+      tags: [m10-helpslip]
+      summary: List M10 1-3-1 Helpslips & Decision Archive
+      responses:
+        "200":
+          description: Paginated helpslips
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/wow/processes:
+    get:
+      operationId: listWowProcesses
+      tags: [m19-wow]
+      summary: List M19 Process Register
+      responses:
+        "200":
+          description: Paginated process register
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/hr/requisitions:
+    get:
+      operationId: listHrRequisitions
+      tags: [m20-hr-lifecycle]
+      summary: List M20 Manpower Requisitions
+      responses:
+        "200":
+          description: Requisitions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/hrms/attendance:
+    get:
+      operationId: listHrmsAttendance
+      tags: [m24-hrms]
+      summary: List M24 Attendance (regular & contractual)
+      responses:
+        "200":
+          description: Paginated attendance
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/hrms/payroll/runs:
+    get:
+      operationId: listConfidentialPayrollRuns
+      tags: [m24-hrms]
+      summary: List M24 Confidential Payroll Runs (strict RBAC)
+      responses:
+        "200":
+          description: Confidential payroll runs
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/ld/modules:
+    get:
+      operationId: listLdModules
+      tags: [m27-learning]
+      summary: List M27 Learning & Development modules
+      responses:
+        "200":
+          description: Modules
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/suggestions:
+    get:
+      operationId: listSuggestions
+      tags: [m28-suggestions]
+      summary: List M28 Suggestion Box items
+      responses:
+        "200":
+          description: Paginated suggestions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/section30/business-plan:
+    get:
+      operationId: listBusinessPlanGoals
+      tags: [section30]
+      summary: List SOW §30.3 Business Plan & Goals
+      responses:
+        "200":
+          description: Business plan items
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/m11/overview:
+    get:
+      operationId: getM11NetworkOverview
+      tags: [m11-network-targets]
+      summary: M11 Network Masters, Vacancy Grid, Frozen AOP Targets & CRR/NBD overview
+      responses:
+        "200":
+          description: M11 overview
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/m16/overview:
+    get:
+      operationId: getM16ReportsOverview
+      tags: [m16-reports]
+      summary: M16 MD Control Centre, Report Register, 18 Function MoM Dashboards & Forecasts
+      responses:
+        "200":
+          description: M16 overview
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/m17/overview:
+    get:
+      operationId: getM17RhythmsOverview
+      tags: [m17-rhythms]
+      summary: M17 Business Rhythms, Daily Huddles, Weekly Reviews, Bookings & Events
+      responses:
+        "200":
+          description: M17 overview
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/m25/overview:
+    get:
+      operationId: getM25MeetingsOverview
+      tags: [m25-meetings]
+      summary: M25 Virtual Meeting Rooms (Jitsi) & AI Recorder Transcripts / MoMs
+      responses:
+        "200":
+          description: M25 overview
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/m11/geographies:
+    post:
+      operationId: createM11Geography
+      tags: [m11-network-targets]
+      summary: Create M11 Geography master
+      responses:
+        "201":
+          description: Created geography
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/m11/territories:
+    post:
+      operationId: createM11Territory
+      tags: [m11-network-targets]
+      summary: Create M11 Territory & Beat Routes
+      responses:
+        "201":
+          description: Created territory
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/m11/targets/reconcile:
+    post:
+      operationId: reconcileM11Targets
+      tags: [m11-network-targets]
+      summary: Run M11 AOP Target Cascade Reconciliation
+      responses:
+        "200":
+          description: Cascade reconciliation result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/m16/mom/bulk-upload:
+    post:
+      operationId: bulkUploadM16Mom
+      tags: [m16-reports]
+      summary: Bulk upload M16 Function MoM Dashboard rows
+      responses:
+        "201":
+          description: Imported count
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/m17/rubric:
+    patch:
+      operationId: updateM17Rubric
+      tags: [m17-rhythms]
+      summary: Update M17 Daily Huddle Auto-Score Rubric weights
+      responses:
+        "200":
+          description: Updated rubric
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/integrations/health:
+    get:
+      operationId: getIntegrationHealth
+      tags: [integrations]
+      summary: Phase 6 Integration Layer Health, Connectors, Sync Logs, Errors & Reconciliations
+      responses:
+        "200":
+          description: Integration health overview
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/integrations/sap/write:
+    post:
+      operationId: executeSapWriteGate
+      tags: [integrations]
+      summary: Approval-gated SAP B1 Service Layer write or DTW dry-run pack generation
+      responses:
+        "201":
+          description: SAP write gate log & DTW pack
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/m15/overview:
+    get:
+      operationId: getM15VendorOverview
+      tags: [m15-vendor-portal]
+      summary: M15 Vendor Portal & Vendor Development overview (Pre-SAP funnel, RFQ/CSQ, PPAP/SQA, Active Ops)
+      responses:
+        "200":
+          description: M15 overview
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/vendor-portal/me:
+    get:
+      operationId: getExternalVendorPortalMe
+      tags: [m15-vendor-portal]
+      summary: Isolated external vendor portal data (requires OTP x-vendor-token)
+      responses:
+        "200":
+          description: Vendor isolated workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/projects:
+    get:
+      operationId: listProjects
+      tags: [m5-projects]
+      summary: List M5 TOC/CCPM Projects
+      responses:
+        "200":
+          description: Paginated TOC projects
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/projects/reports/portfolio:
+    get:
+      operationId: getProjectsPortfolioReport
+      tags: [m5-projects]
+      summary: M5 TOC Portfolio, Fever Zones, NPD Pipeline & Resource Heat Map
+      responses:
+        "200":
+          description: Portfolio report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/scorecards/cockpit:
+    get:
+      operationId: getScorecardsCockpit
+      tags: [m7-scorecards]
+      summary: M7 Post Scorecards, Auto Execution KPIs & 3-Month Trend
+      responses:
+        "200":
+          description: Scorecards cockpit
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/scorecards/kpis:
+    get:
+      operationId: listKpiMasters
+      tags: [m7-scorecards]
+      summary: List M7 KPI Masters
+      responses:
+        "200":
+          description: KPI masters list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/compliances/obligations:
+    get:
+      operationId: listComplianceObligations
+      tags: [m9-compliances]
+      summary: List M9 Statutory Compliance Obligations
+      responses:
+        "200":
+          description: Paginated statutory obligations
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/compliances/reports/summary:
+    get:
+      operationId: getComplianceSummaryReport
+      tags: [m9-compliances]
+      summary: M9 Entity Compliance Scores & Management Red Flags
+      responses:
+        "200":
+          description: Compliance summary report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/finance/collections:
+    get:
+      operationId: listFinanceCollections
+      tags: [m18-finance]
+      summary: List M18 Collection Engine Cases
+      responses:
+        "200":
+          description: Paginated collection cases
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/finance/payables:
+    get:
+      operationId: listFinancePayables
+      tags: [m18-finance]
+      summary: List M18 Order-to-Payment Payables & MSME 43B(h)
+      responses:
+        "200":
+          description: Payables list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/finance/reports/summary:
+    get:
+      operationId: getFinanceSummaryReport
+      tags: [m18-finance]
+      summary: M18 8-Week Cash Forecast, AR Ageing & Daily Payment Plan
+      responses:
+        "200":
+          description: Finance operations report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/leaderboards/standings:
+    get:
+      operationId: getLeaderboardStandings
+      tags: [m29-leaderboards]
+      summary: M29 Employee & Inter-Department Standings and Adoption
+      responses:
+        "200":
+          description: Leaderboard standings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/owner/dashboard:
+    get:
+      operationId: getOwnerBusinessDashboard
+      tags: [owner-dashboard]
+      summary: UV4 Management-Only Owner Business Dashboard (Business Health Score, P&L MIS, Cash, AR/AP, Compliances, Projects)
+      responses:
+        "200":
+          description: Owner business dashboard payload
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/m16/bi-views/reapply-grants:
+    post:
+      operationId: reapplyBiViewsAndGrants
+      tags: [m16-reports]
+      summary: One-click post-publish runbook to re-apply the 4 PostgreSQL BI views and opg_bi_readonly SELECT grants
+      responses:
+        "200":
+          description: Grants applied
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/m12/overview:
+    get:
+      operationId: getM12Overview
+      tags: [phase7-external]
+      summary: M12 Distributor, CFA & DBP admin overview
+      responses:
+        "200":
+          description: M12 overview payload
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/m13/overview:
+    get:
+      operationId: getM13Overview
+      tags: [phase7-external]
+      summary: M13 Dealer, Retailer & Ferrato 3S admin overview
+      responses:
+        "200":
+          description: M13 overview payload
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/m14/overview:
+    get:
+      operationId: getM14Overview
+      tags: [phase7-external]
+      summary: M14 Consumer care, warranty & DPDP consent overview
+      responses:
+        "200":
+          description: M14 overview payload
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/m21/overview:
+    get:
+      operationId: getM21Overview
+      tags: [phase7-external]
+      summary: M21 Service ASP & Freelancers allocation and payout overview
+      responses:
+        "200":
+          description: M21 overview payload
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/m22/overview:
+    get:
+      operationId: getM22Overview
+      tags: [phase7-external]
+      summary: M22 Influencer, Leads & Referrals overview
+      responses:
+        "200":
+          description: M22 overview payload
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/partner-portal/me:
+    get:
+      operationId: getPartnerPortalMe
+      tags: [phase7-external]
+      summary: Strictly isolated external Partner Portal workspace (x-partner-token)
+      responses:
+        "200":
+          description: Role-based partner workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/consumer-portal/me:
+    get:
+      operationId: getConsumerPortalMe
+      tags: [phase7-external]
+      summary: Strictly isolated external Consumer Portal workspace (x-consumer-token)
+      responses:
+        "200":
+          description: Consumer products, service tickets, AMCs and DPDP consent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/phase9/{moduleCode}/workspace:
+    get:
+      operationId: getPhase9Workspace
+      tags: [phase9]
+      summary: Phase 9 module workspace payload (M33, M34, M35, M36, M38, M39, M30)
+      parameters:
+        - in: path
+          name: moduleCode
+          required: true
+          schema:
+            type: string
+            enum: [M33, M34, M35, M36, M38, M39, M30]
+      responses:
+        "200":
+          description: Phase 9 workspace KPIs and entities
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/m33/serials/{serialNo}/lookup:
+    get:
+      operationId: lookupM33Serial
+      tags: [phase9]
+      summary: Serial genealogy, lifecycle timeline, and warranty eligibility lookup
+      parameters:
+        - in: path
+          name: serialNo
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Serial genealogy and warranty eligibility
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/m36/briefs/preview:
+    get:
+      operationId: previewM36Brief
+      tags: [phase9]
+      summary: Live one-page morning brief for the signed-in post
+      responses:
+        "200":
+          description: Role- and post-scoped daily brief
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/m38/litigation:
+    get:
+      operationId: listM38Litigation
+      tags: [phase9]
+      summary: Confidential litigation register (Management, Legal, Auditor only)
+      responses:
+        "200":
+          description: Confidential litigation cases
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/m38/contracts:
+    get:
+      operationId: listM38Contracts
+      tags: [phase9]
+      summary: Confidential contract register (Management, Legal, Auditor only)
+      responses:
+        "200":
+          description: Confidential contracts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/m30/ask:
+    post:
+      operationId: askM30Assistant
+      tags: [phase9]
+      summary: Permission-aware retrieval-only AI Assistant (Confidential excluded for all roles)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/M30AskRequest"
+      responses:
+        "200":
+          description: Audited retrieval response or confidentiality refusal
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/m30/draft:
+    post:
+      operationId: draftM30Action
+      tags: [phase9]
+      summary: Prepare a review-before-submit M3, M10, or M28 draft (never auto-submits)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/M30DraftRequest"
+      responses:
+        "200":
+          description: Structured draft for human review
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/finance/collections/{id}/notes:
+    post:
+      operationId: addM18CollectionNote
+      tags: [m18]
+      summary: Add a standalone note to an M18 collection case timeline
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GenericJson"
+      responses:
+        "201":
+          description: Created timeline note
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/finance/collections/{id}/timeline:
+    get:
+      operationId: getM18CollectionTimeline
+      tags: [m18]
+      summary: Get or export M18 collection case timeline
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Timeline events
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/phase10/{moduleCode}/workspace:
+    get:
+      operationId: getPhase10Workspace
+      tags: [phase10]
+      summary: Load unified Phase 10 module workspace (M37, M40, M41, M42, M43, M44)
+      parameters:
+        - name: moduleCode
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [M37, M40, M41, M42, M43, M44]
+      responses:
+        "200":
+          description: Workspace KPIs and entities
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/m37/simulate:
+    post:
+      operationId: simulateM37Whatsapp
+      tags: [phase10]
+      summary: Execute a WhatsApp Assistant command in stub simulator mode
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GenericJson"
+      responses:
+        "200":
+          description: Assistant reply
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/m40/audits/scan:
+    post:
+      operationId: scanM40AssetQr
+      tags: [phase10, mobile]
+      summary: Submit an asset QR audit scan from Expo mobile or web
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GenericJson"
+      responses:
+        "201":
+          description: Recorded audit
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/m16/predictions/live:
+    get:
+      operationId: getM16LivePredictions
+      tags: [phase10]
+      summary: Compute live explainable statistical predictions with confidence bands
+      responses:
+        "200":
+          description: Live predictions across all 6 models
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+  /v1/admin/access-matrix:
+    get:
+      operationId: getRoleModuleAccessMatrix
+      tags: [admin]
+      summary: List role-by-module access matrix across M1-M45, dashboards & partner apps
+      responses:
+        "200":
+          description: Access matrix rows
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+    put:
+      operationId: updateRoleModuleAccessMatrix
+      tags: [admin]
+      summary: Update role-by-module access matrix and sync RBAC permissions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GenericJson"
+      responses:
+        "200":
+          description: Updated matrix cell
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericJson"
+components:
+  schemas:
+    M30AskRequest:
+      type: object
+      required: [question]
+      properties:
+        question:
+          type: string
+    M30DraftRequest:
+      type: object
+      required: [target, prompt]
+      properties:
+        target:
+          type: string
+          enum: [M3, M10, M28]
+        prompt:
+          type: string
+    Phase8Workspace:
+      type: object
+      required: [moduleCode, entities, posts]
+      properties:
+        moduleCode: {type: string}
+        entities:
+          type: object
+          additionalProperties:
+            type: array
+            items: {$ref: "#/components/schemas/GenericJson"}
+        posts:
+          type: array
+          items: {$ref: "#/components/schemas/GenericJson"}
+    Phase8RecordInput:
+      type: object
+      required: [data]
+      properties:
+        data: {$ref: "#/components/schemas/GenericJson"}
+    Phase8ActionInput:
+      type: object
+      required: [id]
+      properties:
+        id: {type: string, format: uuid}
+        payload: {$ref: "#/components/schemas/GenericJson"}
+    GenericJson:
+      type: object
+      additionalProperties: true
+    MasterListResponse:
+      type: object
+      properties:
+        entity:
+          type: string
+        label:
+          type: string
+        total:
+          type: integer
+        page:
+          type: integer
+        pageSize:
+          type: integer
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/GenericJson"
+      required:
+        - entity
+        - label
+        - total
+        - page
+        - pageSize
+        - items
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+        dbConnected:
+          type: boolean
+        timestamp:
+          type: string
+        timezone:
+          type: string
+      required:
+        - status
+    SystemStatus:
+      type: object
+      properties:
+        status:
+          type: string
+        version:
+          type: string
+        dbConnected:
+          type: boolean
+        timezone:
+          type: string
+        dateFormat:
+          type: string
+        currency:
+          type: string
+        currentPhase:
+          type: string
+        modulesTotal:
+          type: integer
+        modulesActive:
+          type: integer
+        divisions:
+          type: array
+          items:
+            type: string
+        docsUrl:
+          type: string
+      required:
+        - status
+        - version
+        - dbConnected
+        - timezone
+        - dateFormat
+        - currency
+        - currentPhase
+        - modulesTotal
+        - modulesActive
+        - divisions
+        - docsUrl
+    OccupiedPostSummary:
+      type: object
+      properties:
+        id:
+          type: string
+        postNo:
+          type: string
+        title:
+          type: string
+        divisionName:
+          type: ["string", "null"]
+        departmentName:
+          type: ["string", "null"]
+        isPrimary:
+          type: boolean
+      required:
+        - id
+        - postNo
+        - title
+        - isPrimary
+    CurrentUserProfile:
+      type: object
+      properties:
+        id:
+          type: string
+        clerkUserId:
+          type: string
+        email:
+          type: ["string", "null"]
+        fullName:
+          type: string
+        role:
+          type: string
+          enum: [employee, hod, management, department_admin, super_admin, auditor]
+        employeeCode:
+          type: ["string", "null"]
+        posts:
+          type: array
+          items:
+            $ref: "#/components/schemas/OccupiedPostSummary"
+      required:
+        - id
+        - clerkUserId
+        - fullName
+        - role
+        - posts
+    DmsModule:
+      type: object
+      properties:
+        code:
+          type: string
+        slug:
+          type: string
+        name:
+          type: string
+        shortName:
+          type: string
+        category:
+          type: string
+          enum: [universal, core, extension, roadmap]
+        phase:
+          type: string
+        status:
+          type: string
+          enum: [active, coming_soon]
+        purpose:
+          type: string
+      required:
+        - code
+        - slug
+        - name
+        - shortName
+        - category
+        - phase
+        - status
+        - purpose
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
